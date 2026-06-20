@@ -12,9 +12,11 @@ public class Main {
         long pid;
         String command;
         Process process;
+        int seq;
     }
     
     static List<Job> backgroundJobs = new ArrayList<>();
+    static int jobSequence = 0;
 
     public static void main(String[] args) throws Exception {
         Scanner scanner = new Scanner(System.in);
@@ -137,15 +139,29 @@ public class Main {
                     }
                 }
             } else if (command.equals("jobs")) {
+                Job plusJob = null;
+                Job minusJob = null;
+                
+                for (Job j : backgroundJobs) {
+                    if (plusJob == null || j.seq > plusJob.seq) {
+                        plusJob = j;
+                    }
+                }
+                
+                for (Job j : backgroundJobs) {
+                    if (j != plusJob && (minusJob == null || j.seq > minusJob.seq)) {
+                        minusJob = j;
+                    }
+                }
+                
                 List<Job> jobsToKeep = new ArrayList<>();
                 List<String> jobLines = new ArrayList<>();
                 
-                for (int j = 0; j < backgroundJobs.size(); j++) {
-                    Job job = backgroundJobs.get(j);
+                for (Job job : backgroundJobs) {
                     String marker = " ";
-                    if (j == backgroundJobs.size() - 1) {
+                    if (job == plusJob) {
                         marker = "+";
-                    } else if (j == backgroundJobs.size() - 2) {
+                    } else if (job == minusJob) {
                         marker = "-";
                     }
                     
@@ -203,11 +219,32 @@ public class Main {
                         Process process = pb.start();
                         if (runInBackground) {
                             Job job = new Job();
-                            job.id = backgroundJobs.size() + 1;
+                            
+                            int newId = 1;
+                            boolean found;
+                            do {
+                                found = false;
+                                for (Job j : backgroundJobs) {
+                                    if (j.id == newId) {
+                                        found = true;
+                                        newId++;
+                                        break;
+                                    }
+                                }
+                            } while (found);
+                            
+                            job.id = newId;
                             job.pid = process.pid();
                             job.command = input.trim();
                             job.process = process;
-                            backgroundJobs.add(job);
+                            job.seq = jobSequence++;
+                            
+                            int insertIdx = 0;
+                            while (insertIdx < backgroundJobs.size() && backgroundJobs.get(insertIdx).id < job.id) {
+                                insertIdx++;
+                            }
+                            backgroundJobs.add(insertIdx, job);
+                            
                             System.out.println("[" + job.id + "] " + process.pid());
                         } else {
                             process.waitFor();
