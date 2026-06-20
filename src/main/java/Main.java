@@ -2,6 +2,7 @@ import java.util.*;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardOpenOption;
 import java.io.File;
 
 public class Main {
@@ -24,12 +25,19 @@ public class Main {
             
             String stdoutFile = null;
             String stderrFile = null;
+            boolean appendStdout = false;
             int i = 0;
             
             while (i < parts.size() - 1) {
                 String token = parts.get(i);
                 if (token.equals(">") || token.equals("1>")) {
                     stdoutFile = parts.get(i + 1);
+                    appendStdout = false;
+                    parts.remove(i + 1);
+                    parts.remove(i);
+                } else if (token.equals(">>") || token.equals("1>>")) {
+                    stdoutFile = parts.get(i + 1);
+                    appendStdout = true;
                     parts.remove(i + 1);
                     parts.remove(i);
                 } else if (token.equals("2>")) {
@@ -59,9 +67,9 @@ public class Main {
             if (command.equals("exit")) {
                 break;
             } else if (command.equals("echo")) {
-                printOut(String.join(" ", parts.subList(1, parts.size())), stdoutFile);
+                printOut(String.join(" ", parts.subList(1, parts.size())), stdoutFile, appendStdout);
             } else if (command.equals("pwd")) {
-                printOut(currentDirectory, stdoutFile);
+                printOut(currentDirectory, stdoutFile, appendStdout);
             } else if (command.equals("cd")) {
                 if (parts.size() > 1) {
                     String targetDir = parts.get(1);
@@ -85,11 +93,11 @@ public class Main {
                 if (parts.size() > 1) {
                     String cmd = parts.get(1);
                     if (cmd.equals("echo") || cmd.equals("exit") || cmd.equals("type") || cmd.equals("pwd") || cmd.equals("cd")) {
-                        printOut(cmd + " is a shell builtin", stdoutFile);
+                        printOut(cmd + " is a shell builtin", stdoutFile, appendStdout);
                     } else {
                         String path = getPath(cmd);
                         if (path != null) {
-                            printOut(cmd + " is " + path, stdoutFile);
+                            printOut(cmd + " is " + path, stdoutFile, appendStdout);
                         } else {
                             System.out.println(cmd + ": not found");
                         }
@@ -106,7 +114,11 @@ public class Main {
                         if (out.getParentFile() != null) {
                             out.getParentFile().mkdirs();
                         }
-                        pb.redirectOutput(out);
+                        if (appendStdout) {
+                            pb.redirectOutput(ProcessBuilder.Redirect.appendTo(out));
+                        } else {
+                            pb.redirectOutput(out);
+                        }
                     } else {
                         pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
                     }
@@ -136,14 +148,18 @@ public class Main {
         }
     }
     
-    private static void printOut(String text, String outputFile) {
+    private static void printOut(String text, String outputFile, boolean append) {
         if (outputFile != null) {
             try {
                 File file = new File(outputFile);
                 if (file.getParentFile() != null) {
                     file.getParentFile().mkdirs();
                 }
-                Files.write(file.toPath(), (text + "\n").getBytes());
+                if (append) {
+                    Files.write(file.toPath(), (text + "\n").getBytes(), StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+                } else {
+                    Files.write(file.toPath(), (text + "\n").getBytes());
+                }
             } catch (Exception e) {
                 System.out.println(e.getMessage());
             }
