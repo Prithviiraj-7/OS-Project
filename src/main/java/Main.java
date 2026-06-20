@@ -59,7 +59,7 @@ public class Main {
             if (parts.isEmpty()) continue;
             
             String command = parts.get(0);
-            boolean isBuiltin = command.equals("exit") || command.equals("echo") || command.equals("pwd") || command.equals("cd") || command.equals("type");
+            boolean isBuiltin = command.equals("exit") || command.equals("echo") || command.equals("pwd") || command.equals("cd") || command.equals("type") || command.equals("jobs");
             
             if (isBuiltin && stderrFile != null) {
                 try {
@@ -103,7 +103,7 @@ public class Main {
             } else if (command.equals("type")) {
                 if (parts.size() > 1) {
                     String cmd = parts.get(1);
-                    if (cmd.equals("echo") || cmd.equals("exit") || cmd.equals("type") || cmd.equals("pwd") || cmd.equals("cd")) {
+                    if (cmd.equals("echo") || cmd.equals("exit") || cmd.equals("type") || cmd.equals("pwd") || cmd.equals("cd") || cmd.equals("jobs")) {
                         printOut(cmd + " is a shell builtin", stdoutFile, appendStdout);
                     } else {
                         String path = getPath(cmd);
@@ -114,6 +114,7 @@ public class Main {
                         }
                     }
                 }
+            } else if (command.equals("jobs")) {
             } else {
                 String path = getPath(command);
                 if (path != null) {
