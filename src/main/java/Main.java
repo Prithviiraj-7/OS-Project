@@ -55,4 +55,11 @@ public class Main {
             String[] paths = pathEnv.split(File.pathSeparator);
             for (String p : paths) {
                 Path filePath = Paths.get(p, cmd);
-                if (Files.isRegularFile(filePath) && Files.isExecutable(
+                if (Files.isRegularFile(filePath) && Files.isExecutable(filePath)) {
+                    return filePath.toString();
+                }
+            }
+        }
+        return null;
+    }
+}
