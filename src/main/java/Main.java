@@ -82,15 +82,19 @@ public class Main {
         List<String> args = new ArrayList<>();
         StringBuilder currentArg = new StringBuilder();
         boolean inSingleQuote = false;
+        boolean inDoubleQuote = false;
         boolean inArg = false;
 
         for (int i = 0; i < input.length(); i++) {
             char c = input.charAt(i);
 
-            if (c == '\'') {
+            if (c == '\'' && !inDoubleQuote) {
                 inSingleQuote = !inSingleQuote;
                 inArg = true; 
-            } else if (c == ' ' && !inSingleQuote) {
+            } else if (c == '"' && !inSingleQuote) {
+                inDoubleQuote = !inDoubleQuote;
+                inArg = true;
+            } else if (c == ' ' && !inSingleQuote && !inDoubleQuote) {
                 if (inArg) {
                     args.add(currentArg.toString());
                     currentArg.setLength(0);
