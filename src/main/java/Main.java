@@ -137,24 +137,28 @@ public class Main {
                     }
                 }
             } else if (command.equals("jobs")) {
-                List<Job> activeJobs = new ArrayList<>();
-                for (Job job : backgroundJobs) {
+                List<Job> jobsToKeep = new ArrayList<>();
+                List<String> jobLines = new ArrayList<>();
+                
+                for (int j = 0; j < backgroundJobs.size(); j++) {
+                    Job job = backgroundJobs.get(j);
+                    String marker = " ";
+                    if (j == backgroundJobs.size() - 1) {
+                        marker = "+";
+                    } else if (j == backgroundJobs.size() - 2) {
+                        marker = "-";
+                    }
+                    
                     if (job.process.isAlive()) {
-                        activeJobs.add(job);
+                        jobLines.add("[" + job.id + "]" + marker + "  Running                 " + job.command);
+                        jobsToKeep.add(job);
+                    } else {
+                        String cmdWithoutAmpersand = job.command.replaceAll("\\s*&$", "");
+                        jobLines.add("[" + job.id + "]" + marker + "  Done                    " + cmdWithoutAmpersand);
                     }
                 }
                 
-                List<String> jobLines = new ArrayList<>();
-                for (int j = 0; j < activeJobs.size(); j++) {
-                    Job job = activeJobs.get(j);
-                    String marker = " ";
-                    if (j == activeJobs.size() - 1) {
-                        marker = "+";
-                    } else if (j == activeJobs.size() - 2) {
-                        marker = "-";
-                    }
-                    jobLines.add("[" + job.id + "]" + marker + "  Running                 " + job.command);
-                }
+                backgroundJobs = jobsToKeep;
                 
                 if (!jobLines.isEmpty()) {
                     printOut(String.join("\n", jobLines), stdoutFile, appendStdout);
