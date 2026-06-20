@@ -23,9 +23,11 @@ public class Main {
                 break;
             } else if (command.equals("echo")) {
                 System.out.println(input.substring(5));
+            } else if (command.equals("pwd")) {
+                System.out.println(Paths.get("").toAbsolutePath().normalize().toString());
             } else if (command.equals("type")) {
                 String cmd = input.substring(5);
-                if (cmd.equals("echo") || cmd.equals("exit") || cmd.equals("type")) {
+                if (cmd.equals("echo") || cmd.equals("exit") || cmd.equals("type") || cmd.equals("pwd")) {
                     System.out.println(cmd + " is a shell builtin");
                 } else {
                     String path = getPath(cmd);
