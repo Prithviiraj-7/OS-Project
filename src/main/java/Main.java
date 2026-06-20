@@ -49,32 +49,32 @@ public class Main {
             String stderrFile = null;
             boolean appendStdout = false;
             boolean appendStderr = false;
-            int i = 0;
+            int jIdx = 0;
             
-            while (i < parts.size() - 1) {
-                String token = parts.get(i);
+            while (jIdx < parts.size() - 1) {
+                String token = parts.get(jIdx);
                 if (token.equals(">") || token.equals("1>")) {
-                    stdoutFile = parts.get(i + 1);
+                    stdoutFile = parts.get(jIdx + 1);
                     appendStdout = false;
-                    parts.remove(i + 1);
-                    parts.remove(i);
+                    parts.remove(jIdx + 1);
+                    parts.remove(jIdx);
                 } else if (token.equals(">>") || token.equals("1>>")) {
-                    stdoutFile = parts.get(i + 1);
+                    stdoutFile = parts.get(jIdx + 1);
                     appendStdout = true;
-                    parts.remove(i + 1);
-                    parts.remove(i);
+                    parts.remove(jIdx + 1);
+                    parts.remove(jIdx);
                 } else if (token.equals("2>")) {
-                    stderrFile = parts.get(i + 1);
+                    stderrFile = parts.get(jIdx + 1);
                     appendStderr = false;
-                    parts.remove(i + 1);
-                    parts.remove(i);
+                    parts.remove(jIdx + 1);
+                    parts.remove(jIdx);
                 } else if (token.equals("2>>")) {
-                    stderrFile = parts.get(i + 1);
+                    stderrFile = parts.get(jIdx + 1);
                     appendStderr = true;
-                    parts.remove(i + 1);
-                    parts.remove(i);
+                    parts.remove(jIdx + 1);
+                    parts.remove(jIdx);
                 } else {
-                    i++;
+                    jIdx++;
                 }
             }
             
@@ -137,12 +137,25 @@ public class Main {
                     }
                 }
             } else if (command.equals("jobs")) {
-                List<String> jobLines = new ArrayList<>();
+                List<Job> activeJobs = new ArrayList<>();
                 for (Job job : backgroundJobs) {
                     if (job.process.isAlive()) {
-                        jobLines.add("[" + job.id + "]+  Running                 " + job.command);
+                        activeJobs.add(job);
                     }
                 }
+                
+                List<String> jobLines = new ArrayList<>();
+                for (int j = 0; j < activeJobs.size(); j++) {
+                    Job job = activeJobs.get(j);
+                    String marker = " ";
+                    if (j == activeJobs.size() - 1) {
+                        marker = "+";
+                    } else if (j == activeJobs.size() - 2) {
+                        marker = "-";
+                    }
+                    jobLines.add("[" + job.id + "]" + marker + "  Running                 " + job.command);
+                }
+                
                 if (!jobLines.isEmpty()) {
                     printOut(String.join("\n", jobLines), stdoutFile, appendStdout);
                 }
