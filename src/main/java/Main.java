@@ -28,10 +28,10 @@ public class Main {
                 System.out.println(currentDirectory);
             } else if (command.equals("cd")) {
                 String targetDir = input.substring(3).trim();
-                Path newPath = Paths.get(targetDir);
+                Path resolvedPath = Paths.get(currentDirectory).resolve(targetDir).normalize();
                 
-                if (Files.exists(newPath) && Files.isDirectory(newPath)) {
-                    currentDirectory = newPath.toAbsolutePath().normalize().toString();
+                if (Files.exists(resolvedPath) && Files.isDirectory(resolvedPath)) {
+                    currentDirectory = resolvedPath.toString();
                 } else {
                     System.out.println("cd: " + targetDir + ": No such file or directory");
                 }
@@ -76,3 +76,5 @@ public class Main {
         return null;
     }
 }
+
+```
