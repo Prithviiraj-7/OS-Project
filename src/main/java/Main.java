@@ -22,26 +22,46 @@ public class Main {
                 continue;
             }
             
-            String outputFile = null;
-            for (int i = 0; i < parts.size() - 1; i++) {
-                if (parts.get(i).equals(">") || parts.get(i).equals("1>")) {
-                    outputFile = parts.get(i + 1);
+            String stdoutFile = null;
+            String stderrFile = null;
+            int i = 0;
+            
+            while (i < parts.size() - 1) {
+                String token = parts.get(i);
+                if (token.equals(">") || token.equals("1>")) {
+                    stdoutFile = parts.get(i + 1);
                     parts.remove(i + 1);
                     parts.remove(i);
-                    break;
+                } else if (token.equals("2>")) {
+                    stderrFile = parts.get(i + 1);
+                    parts.remove(i + 1);
+                    parts.remove(i);
+                } else {
+                    i++;
                 }
             }
             
             if (parts.isEmpty()) continue;
             
             String command = parts.get(0);
+            boolean isBuiltin = command.equals("exit") || command.equals("echo") || command.equals("pwd") || command.equals("cd") || command.equals("type");
+            
+            if (isBuiltin && stderrFile != null) {
+                try {
+                    File errFile = new File(stderrFile);
+                    if (errFile.getParentFile() != null) errFile.getParentFile().mkdirs();
+                    Files.write(errFile.toPath(), new byte[0]);
+                } catch (Exception e) {
+                    System.out.println(e.getMessage());
+                }
+            }
             
             if (command.equals("exit")) {
                 break;
             } else if (command.equals("echo")) {
-                printOut(String.join(" ", parts.subList(1, parts.size())), outputFile);
+                printOut(String.join(" ", parts.subList(1, parts.size())), stdoutFile);
             } else if (command.equals("pwd")) {
-                printOut(currentDirectory, outputFile);
+                printOut(currentDirectory, stdoutFile);
             } else if (command.equals("cd")) {
                 if (parts.size() > 1) {
                     String targetDir = parts.get(1);
@@ -65,11 +85,11 @@ public class Main {
                 if (parts.size() > 1) {
                     String cmd = parts.get(1);
                     if (cmd.equals("echo") || cmd.equals("exit") || cmd.equals("type") || cmd.equals("pwd") || cmd.equals("cd")) {
-                        printOut(cmd + " is a shell builtin", outputFile);
+                        printOut(cmd + " is a shell builtin", stdoutFile);
                     } else {
                         String path = getPath(cmd);
                         if (path != null) {
-                            printOut(cmd + " is " + path, outputFile);
+                            printOut(cmd + " is " + path, stdoutFile);
                         } else {
                             System.out.println(cmd + ": not found");
                         }
@@ -81,8 +101,8 @@ public class Main {
                     ProcessBuilder pb = new ProcessBuilder(parts);
                     pb.directory(new File(currentDirectory));
                     
-                    if (outputFile != null) {
-                        File out = new File(outputFile);
+                    if (stdoutFile != null) {
+                        File out = new File(stdoutFile);
                         if (out.getParentFile() != null) {
                             out.getParentFile().mkdirs();
                         }
@@ -91,7 +111,16 @@ public class Main {
                         pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
                     }
                     
-                    pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                    if (stderrFile != null) {
+                        File err = new File(stderrFile);
+                        if (err.getParentFile() != null) {
+                            err.getParentFile().mkdirs();
+                        }
+                        pb.redirectError(err);
+                    } else {
+                        pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                    }
+                    
                     pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
                     
                     try {
