@@ -88,7 +88,13 @@ public class Main {
         for (int i = 0; i < input.length(); i++) {
             char c = input.charAt(i);
 
-            if (c == '\'' && !inDoubleQuote) {
+            if (c == '\\' && !inSingleQuote && !inDoubleQuote) {
+                if (i + 1 < input.length()) {
+                    currentArg.append(input.charAt(i + 1));
+                    i++;
+                    inArg = true;
+                }
+            } else if (c == '\'' && !inDoubleQuote) {
                 inSingleQuote = !inSingleQuote;
                 inArg = true; 
             } else if (c == '"' && !inSingleQuote) {
