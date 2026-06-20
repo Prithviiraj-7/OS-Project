@@ -23,6 +23,14 @@ public class Main {
                 continue;
             }
             
+            boolean runInBackground = false;
+            if (parts.get(parts.size() - 1).equals("&")) {
+                runInBackground = true;
+                parts.remove(parts.size() - 1);
+            }
+            
+            if (parts.isEmpty()) continue;
+            
             String stdoutFile = null;
             String stderrFile = null;
             boolean appendStdout = false;
@@ -153,7 +161,11 @@ public class Main {
                     
                     try {
                         Process process = pb.start();
-                        process.waitFor();
+                        if (runInBackground) {
+                            System.out.println("[1] " + process.pid());
+                        } else {
+                            process.waitFor();
+                        }
                     } catch (Exception e) {
                         System.out.println(e.getMessage());
                     }
