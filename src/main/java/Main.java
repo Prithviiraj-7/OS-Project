@@ -23,6 +23,19 @@ public class Main {
         String currentDirectory = Paths.get("").toAbsolutePath().normalize().toString();
         
         while (true) {
+            // A slight delay ensures the OS has enough time to clean up exited processes
+            // and update their status before we poll for dead jobs, mitigating race conditions
+            // with near-instant builtin executions.
+            if (!backgroundJobs.isEmpty()) {
+                try {
+                    Thread.sleep(75);
+                } catch (InterruptedException e) {
+                    // Ignore
+                }
+            }
+            
+            checkAndReapJobs(false, null, false);
+            
             System.out.print("$ ");
             
             if (!scanner.hasNextLine()) {
@@ -139,46 +152,7 @@ public class Main {
                     }
                 }
             } else if (command.equals("jobs")) {
-                Job plusJob = null;
-                Job minusJob = null;
-                
-                for (Job j : backgroundJobs) {
-                    if (plusJob == null || j.seq > plusJob.seq) {
-                        plusJob = j;
-                    }
-                }
-                
-                for (Job j : backgroundJobs) {
-                    if (j != plusJob && (minusJob == null || j.seq > minusJob.seq)) {
-                        minusJob = j;
-                    }
-                }
-                
-                List<Job> jobsToKeep = new ArrayList<>();
-                List<String> jobLines = new ArrayList<>();
-                
-                for (Job job : backgroundJobs) {
-                    String marker = " ";
-                    if (job == plusJob) {
-                        marker = "+";
-                    } else if (job == minusJob) {
-                        marker = "-";
-                    }
-                    
-                    if (job.process.isAlive()) {
-                        jobLines.add("[" + job.id + "]" + marker + "  Running                 " + job.command);
-                        jobsToKeep.add(job);
-                    } else {
-                        String cmdWithoutAmpersand = job.command.replaceAll("\\s*&$", "");
-                        jobLines.add("[" + job.id + "]" + marker + "  Done                    " + cmdWithoutAmpersand);
-                    }
-                }
-                
-                backgroundJobs = jobsToKeep;
-                
-                if (!jobLines.isEmpty()) {
-                    printOut(String.join("\n", jobLines), stdoutFile, appendStdout);
-                }
+                checkAndReapJobs(true, stdoutFile, appendStdout);
             } else {
                 String path = getPath(command);
                 if (path != null) {
@@ -256,6 +230,53 @@ public class Main {
                     System.out.println(command + ": command not found");
                 }
             }
+        }
+    }
+    
+    private static void checkAndReapJobs(boolean printAlive, String stdoutFile, boolean appendStdout) {
+        if (backgroundJobs.isEmpty()) return;
+        
+        Job plusJob = null;
+        Job minusJob = null;
+        
+        for (Job j : backgroundJobs) {
+            if (plusJob == null || j.seq > plusJob.seq) {
+                plusJob = j;
+            }
+        }
+        
+        for (Job j : backgroundJobs) {
+            if (j != plusJob && (minusJob == null || j.seq > minusJob.seq)) {
+                minusJob = j;
+            }
+        }
+        
+        List<Job> jobsToKeep = new ArrayList<>();
+        List<String> jobLines = new ArrayList<>();
+        
+        for (Job job : backgroundJobs) {
+            String marker = " ";
+            if (job == plusJob) {
+                marker = "+";
+            } else if (job == minusJob) {
+                marker = "-";
+            }
+            
+            if (job.process.isAlive()) {
+                if (printAlive) {
+                    jobLines.add("[" + job.id + "]" + marker + "  Running                 " + job.command);
+                }
+                jobsToKeep.add(job);
+            } else {
+                String cmdWithoutAmpersand = job.command.replaceAll("\\s*&$", "");
+                jobLines.add("[" + job.id + "]" + marker + "  Done                    " + cmdWithoutAmpersand);
+            }
+        }
+        
+        backgroundJobs = jobsToKeep;
+        
+        if (!jobLines.isEmpty()) {
+            printOut(String.join("\n", jobLines), stdoutFile, appendStdout);
         }
     }
     
