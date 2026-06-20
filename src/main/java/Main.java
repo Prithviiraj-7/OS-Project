@@ -7,6 +7,7 @@ import java.io.File;
 public class Main {
     public static void main(String[] args) throws Exception {
         Scanner scanner = new Scanner(System.in);
+        String currentDirectory = Paths.get("").toAbsolutePath().normalize().toString();
         
         while (true) {
             System.out.print("$ ");
@@ -24,10 +25,19 @@ public class Main {
             } else if (command.equals("echo")) {
                 System.out.println(input.substring(5));
             } else if (command.equals("pwd")) {
-                System.out.println(Paths.get("").toAbsolutePath().normalize().toString());
+                System.out.println(currentDirectory);
+            } else if (command.equals("cd")) {
+                String targetDir = input.substring(3).trim();
+                Path newPath = Paths.get(targetDir);
+                
+                if (Files.exists(newPath) && Files.isDirectory(newPath)) {
+                    currentDirectory = newPath.toAbsolutePath().normalize().toString();
+                } else {
+                    System.out.println("cd: " + targetDir + ": No such file or directory");
+                }
             } else if (command.equals("type")) {
                 String cmd = input.substring(5);
-                if (cmd.equals("echo") || cmd.equals("exit") || cmd.equals("type") || cmd.equals("pwd")) {
+                if (cmd.equals("echo") || cmd.equals("exit") || cmd.equals("type") || cmd.equals("pwd") || cmd.equals("cd")) {
                     System.out.println(cmd + " is a shell builtin");
                 } else {
                     String path = getPath(cmd);
@@ -41,6 +51,7 @@ public class Main {
                 String path = getPath(command);
                 if (path != null) {
                     ProcessBuilder pb = new ProcessBuilder(parts);
+                    pb.directory(new File(currentDirectory));
                     pb.inheritIO();
                     Process process = pb.start();
                     process.waitFor();
