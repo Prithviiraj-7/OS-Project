@@ -28,12 +28,19 @@ public class Main {
                 System.out.println(currentDirectory);
             } else if (command.equals("cd")) {
                 String targetDir = input.substring(3).trim();
+                
+                if (targetDir.equals("~")) {
+                    targetDir = System.getenv("HOME");
+                } else if (targetDir.startsWith("~/")) {
+                    targetDir = System.getenv("HOME") + targetDir.substring(1);
+                }
+                
                 Path resolvedPath = Paths.get(currentDirectory).resolve(targetDir).normalize();
                 
                 if (Files.exists(resolvedPath) && Files.isDirectory(resolvedPath)) {
                     currentDirectory = resolvedPath.toString();
                 } else {
-                    System.out.println("cd: " + targetDir + ": No such file or directory");
+                    System.out.println("cd: " + input.substring(3).trim() + ": No such file or directory");
                 }
             } else if (command.equals("type")) {
                 String cmd = input.substring(5);
