@@ -88,10 +88,28 @@ public class Main {
         for (int i = 0; i < input.length(); i++) {
             char c = input.charAt(i);
 
-            if (c == '\\' && !inSingleQuote && !inDoubleQuote) {
-                if (i + 1 < input.length()) {
-                    currentArg.append(input.charAt(i + 1));
-                    i++;
+            if (c == '\\') {
+                if (inSingleQuote) {
+                    currentArg.append(c);
+                    inArg = true;
+                } else if (inDoubleQuote) {
+                    if (i + 1 < input.length()) {
+                        char next = input.charAt(i + 1);
+                        if (next == '\\' || next == '$' || next == '"' || next == '\n' || next == '`') {
+                            currentArg.append(next);
+                            i++;
+                        } else {
+                            currentArg.append('\\');
+                        }
+                    } else {
+                        currentArg.append('\\');
+                    }
+                    inArg = true;
+                } else {
+                    if (i + 1 < input.length()) {
+                        currentArg.append(input.charAt(i + 1));
+                        i++;
+                    }
                     inArg = true;
                 }
             } else if (c == '\'' && !inDoubleQuote) {
