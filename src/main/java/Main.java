@@ -6,15 +6,29 @@ import java.nio.file.StandardOpenOption;
 import java.io.File;
 
 public class Main {
+    
+    static class Job {
+        int id;
+        long pid;
+        String command;
+        Process process;
+    }
+    
+    static List<Job> backgroundJobs = new ArrayList<>();
+
     public static void main(String[] args) throws Exception {
         Scanner scanner = new Scanner(System.in);
         String currentDirectory = Paths.get("").toAbsolutePath().normalize().toString();
         
         while (true) {
             System.out.print("$ ");
+            
+            if (!scanner.hasNextLine()) {
+                break;
+            }
             String input = scanner.nextLine();
             
-            if (input.isEmpty()) {
+            if (input.trim().isEmpty()) {
                 continue;
             }
             
@@ -123,6 +137,15 @@ public class Main {
                     }
                 }
             } else if (command.equals("jobs")) {
+                List<String> jobLines = new ArrayList<>();
+                for (Job job : backgroundJobs) {
+                    if (job.process.isAlive()) {
+                        jobLines.add("[" + job.id + "]+  Running                 " + job.command);
+                    }
+                }
+                if (!jobLines.isEmpty()) {
+                    printOut(String.join("\n", jobLines), stdoutFile, appendStdout);
+                }
             } else {
                 String path = getPath(command);
                 if (path != null) {
@@ -162,7 +185,13 @@ public class Main {
                     try {
                         Process process = pb.start();
                         if (runInBackground) {
-                            System.out.println("[1] " + process.pid());
+                            Job job = new Job();
+                            job.id = backgroundJobs.size() + 1;
+                            job.pid = process.pid();
+                            job.command = input.trim();
+                            job.process = process;
+                            backgroundJobs.add(job);
+                            System.out.println("[" + job.id + "] " + process.pid());
                         } else {
                             process.waitFor();
                         }
