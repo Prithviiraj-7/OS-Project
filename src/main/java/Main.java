@@ -23,14 +23,10 @@ public class Main {
         String currentDirectory = Paths.get("").toAbsolutePath().normalize().toString();
         
         while (true) {
-            // A slight delay ensures the OS has enough time to clean up exited processes
-            // and update their status before we poll for dead jobs, mitigating race conditions
-            // with near-instant builtin executions.
             if (!backgroundJobs.isEmpty()) {
                 try {
                     Thread.sleep(75);
                 } catch (InterruptedException e) {
-                    // Ignore
                 }
             }
             
@@ -94,6 +90,117 @@ public class Main {
             }
             
             if (parts.isEmpty()) continue;
+
+            List<List<String>> pipeline = new ArrayList<>();
+            List<String> currentCmd = new ArrayList<>();
+            for (String part : parts) {
+                if (part.equals("|")) {
+                    pipeline.add(currentCmd);
+                    currentCmd = new ArrayList<>();
+                } else {
+                    currentCmd.add(part);
+                }
+            }
+            pipeline.add(currentCmd);
+            
+            if (pipeline.size() > 1) {
+                boolean abort = false;
+                List<ProcessBuilder> pbs = new ArrayList<>();
+                
+                for (int pIdx = 0; pIdx < pipeline.size(); pIdx++) {
+                    List<String> cmdParts = pipeline.get(pIdx);
+                    if (cmdParts.isEmpty()) {
+                        abort = true;
+                        break;
+                    }
+                    String cmd = cmdParts.get(0);
+                    String path = getPath(cmd);
+                    if (path == null) {
+                        System.out.println(cmd + ": command not found");
+                        abort = true;
+                        break;
+                    }
+                    
+                    ProcessBuilder pb = new ProcessBuilder(cmdParts);
+                    pb.directory(new File(currentDirectory));
+                    
+                    if (pIdx == 0) {
+                        pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
+                    }
+                    
+                    if (pIdx == pipeline.size() - 1) {
+                        if (stdoutFile != null) {
+                            File out = new File(stdoutFile);
+                            if (out.getParentFile() != null) out.getParentFile().mkdirs();
+                            if (appendStdout) {
+                                pb.redirectOutput(ProcessBuilder.Redirect.appendTo(out));
+                            } else {
+                                pb.redirectOutput(out);
+                            }
+                        } else {
+                            pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                        }
+                        
+                        if (stderrFile != null) {
+                            File err = new File(stderrFile);
+                            if (err.getParentFile() != null) err.getParentFile().mkdirs();
+                            if (appendStderr) {
+                                pb.redirectError(ProcessBuilder.Redirect.appendTo(err));
+                            } else {
+                                pb.redirectError(err);
+                            }
+                        } else {
+                            pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                        }
+                    } else {
+                        pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                    }
+                    
+                    pbs.add(pb);
+                }
+                
+                if (!abort) {
+                    try {
+                        List<Process> processes = ProcessBuilder.startPipeline(pbs);
+                        Process lastProcess = processes.get(processes.size() - 1);
+                        
+                        if (runInBackground) {
+                            Job job = new Job();
+                            int newId = 1;
+                            if (!backgroundJobs.isEmpty()) {
+                                int maxId = 0;
+                                for (Job j : backgroundJobs) {
+                                    if (j.id > maxId) {
+                                        maxId = j.id;
+                                    }
+                                }
+                                newId = maxId + 1;
+                            }
+                            
+                            job.id = newId;
+                            job.pid = lastProcess.pid();
+                            job.command = input.trim();
+                            job.process = lastProcess;
+                            job.seq = jobSequence++;
+                            
+                            int insertIdx = 0;
+                            while (insertIdx < backgroundJobs.size() && backgroundJobs.get(insertIdx).id < job.id) {
+                                insertIdx++;
+                            }
+                            backgroundJobs.add(insertIdx, job);
+                            
+                            System.out.println("[" + job.id + "] " + lastProcess.pid());
+                        } else {
+                            for (Process p : processes) {
+                                p.waitFor();
+                            }
+                        }
+                    } catch (Exception e) {
+                        System.out.println(e.getMessage());
+                    }
+                }
+                continue;
+            }
             
             String command = parts.get(0);
             boolean isBuiltin = command.equals("exit") || command.equals("echo") || command.equals("pwd") || command.equals("cd") || command.equals("type") || command.equals("jobs");
@@ -193,32 +300,26 @@ public class Main {
                         Process process = pb.start();
                         if (runInBackground) {
                             Job job = new Job();
-                            
                             int newId = 1;
-                            boolean found;
-                            do {
-                                found = false;
+                            if (!backgroundJobs.isEmpty()) {
+                                int maxId = 0;
                                 for (Job j : backgroundJobs) {
-                                    if (j.id == newId) {
-                                        found = true;
-                                        newId++;
-                                        break;
+                                    if (j.id > maxId) {
+                                        maxId = j.id;
                                     }
                                 }
-                            } while (found);
-                            
+                                newId = maxId + 1;
+                            }
                             job.id = newId;
                             job.pid = process.pid();
                             job.command = input.trim();
                             job.process = process;
                             job.seq = jobSequence++;
-                            
                             int insertIdx = 0;
                             while (insertIdx < backgroundJobs.size() && backgroundJobs.get(insertIdx).id < job.id) {
                                 insertIdx++;
                             }
                             backgroundJobs.add(insertIdx, job);
-                            
                             System.out.println("[" + job.id + "] " + process.pid());
                         } else {
                             process.waitFor();
