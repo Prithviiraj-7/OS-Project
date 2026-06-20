@@ -1,4 +1,8 @@
-import java.util.Scanner;
+import java.util.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.io.File;
 
 public class Main {
     public static void main(String[] args) throws Exception {
@@ -17,7 +21,22 @@ public class Main {
                 if (cmd.equals("echo") || cmd.equals("exit") || cmd.equals("type")) {
                     System.out.println(cmd + " is a shell builtin");
                 } else {
-                    System.out.println(cmd + ": not found");
+                    boolean found = false;
+                    String pathEnv = System.getenv("PATH");
+                    if (pathEnv != null) {
+                        String[] paths = pathEnv.split(File.pathSeparator);
+                        for (String p : paths) {
+                            Path filePath = Paths.get(p, cmd);
+                            if (Files.isRegularFile(filePath) && Files.isExecutable(filePath)) {
+                                System.out.println(cmd + " is " + filePath.toString());
+                                found = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (!found) {
+                        System.out.println(cmd + ": not found");
+                    }
                 }
             } else {
                 System.out.println(input + ": command not found");
