@@ -12,35 +12,47 @@ public class Main {
             System.out.print("$ ");
             String input = scanner.nextLine();
             
-            if (input.equals("exit") || input.equals("exit 0")) {
+            if (input.isEmpty()) {
+                continue;
+            }
+            
+            String[] parts = input.split(" ");
+            String command = parts[0];
+            
+            if (command.equals("exit")) {
                 break;
-            } else if (input.startsWith("echo ")) {
+            } else if (command.equals("echo")) {
                 System.out.println(input.substring(5));
-            } else if (input.startsWith("type ")) {
+            } else if (command.equals("type")) {
                 String cmd = input.substring(5);
                 if (cmd.equals("echo") || cmd.equals("exit") || cmd.equals("type")) {
                     System.out.println(cmd + " is a shell builtin");
                 } else {
-                    boolean found = false;
-                    String pathEnv = System.getenv("PATH");
-                    if (pathEnv != null) {
-                        String[] paths = pathEnv.split(File.pathSeparator);
-                        for (String p : paths) {
-                            Path filePath = Paths.get(p, cmd);
-                            if (Files.isRegularFile(filePath) && Files.isExecutable(filePath)) {
-                                System.out.println(cmd + " is " + filePath.toString());
-                                found = true;
-                                break;
-                            }
-                        }
-                    }
-                    if (!found) {
+                    String path = getPath(cmd);
+                    if (path != null) {
+                        System.out.println(cmd + " is " + path);
+                    } else {
                         System.out.println(cmd + ": not found");
                     }
                 }
             } else {
-                System.out.println(input + ": command not found");
+                String path = getPath(command);
+                if (path != null) {
+                    ProcessBuilder pb = new ProcessBuilder(parts);
+                    pb.inheritIO();
+                    Process process = pb.start();
+                    process.waitFor();
+                } else {
+                    System.out.println(input + ": command not found");
+                }
             }
         }
     }
-}
+    
+    private static String getPath(String cmd) {
+        String pathEnv = System.getenv("PATH");
+        if (pathEnv != null) {
+            String[] paths = pathEnv.split(File.pathSeparator);
+            for (String p : paths) {
+                Path filePath = Paths.get(p, cmd);
+                if (Files.isRegularFile(filePath) && Files.isExecutable(
